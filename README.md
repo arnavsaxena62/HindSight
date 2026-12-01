@@ -59,7 +59,6 @@ class MyStrategy(BaseStrategy):
 
 ## Screenshots
 
-Drop screenshots into `docs/screenshots/` using these filenames to display them here.
 
 | View | Preview |
 | --- | --- |
