@@ -179,7 +179,7 @@ tr.go:hover td {
 }
 
 .u-legend {
-  display: none;
+  display: none !important;
 }
 
 .box .head {
@@ -230,5 +230,133 @@ tr.go:hover td {
 }
 
 .u-legend {
-  display: none;
+  display: none !important;
+}
+
+table.heat {
+  width: 100%;
+  min-width: 880px;
+}
+
+.heat th,
+.heat td {
+  padding: 4px 6px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.heat th:first-child,
+.heat td:first-child {
+  text-align: left;
+}
+
+.heat .heat-year {
+  color: var(--or);
+  font-weight: 500;
+  background: var(--bg);
+}
+
+.heat .heat-gap {
+  width: 14px;
+  min-width: 14px;
+  padding: 0;
+  background: var(--bg);
+  border-bottom: 0;
+}
+
+.heat tbody td {
+  color: var(--tx);
+}
+
+.heat tbody td.pos {
+  color: #7ee2a8;
+}
+
+.heat tbody td.neg {
+  color: #ff8a8e;
+}
+
+.sym-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.sym-card {
+  min-width: 0;
+}
+
+.sym-card > .box {
+  margin-bottom: 8px;
+}
+
+.sym-card .err {
+  padding: 20px;
+}
+
+.sym-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  padding: 0;
+  background: var(--line);
+  margin-bottom: 0;
+}
+
+.sym-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  background: var(--panel);
+  padding: 2px 10px;
+}
+
+.sym-label {
+  color: var(--dim);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sym-value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.sym-value > span {
+  font-size: 13px;
+  font-weight: 500;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sym-value > small {
+  color: var(--dim);
+  font-size: 10px;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sym-value .pos {
+  color: var(--gr);
+}
+
+.sym-value .neg {
+  color: var(--rd);
+}
+
+@media (max-width: 900px) {
+  .sym-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

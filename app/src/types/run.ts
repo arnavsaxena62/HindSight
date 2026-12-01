@@ -66,6 +66,13 @@ export interface Trade {
   status: string
 }
 
+export interface PeriodicReturns {
+  period: string[]
+  strategy: NullableNumber[]
+  bench: NullableNumber[]
+  excess: NullableNumber[]
+}
+
 export interface Run {
   id: string
   name: string
@@ -79,10 +86,12 @@ export interface Run {
   end: string
   metrics: Metrics
   exposure: Exposure
+  monthly?: PeriodicReturns
+  yearly?: PeriodicReturns
   series: Series
   trades: Trade[]
 }
 
-export type TabKey = 'overview' | 'exposure' | 'trades' | 'runs'
+export type TabKey = 'overview' | 'exposure' | 'trades' | 'returns' | 'runs' | 'symbols'
 
-export const TABS: TabKey[] = ['overview', 'exposure', 'trades', 'runs']
+export const TABS: TabKey[] = ['overview', 'returns', 'symbols', 'exposure', 'trades', 'runs']

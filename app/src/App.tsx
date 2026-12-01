@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { Header, KPIs, TabNav, OverviewTab, ExposureTab, TradesTab, RunsTab } from './components'
+import { Header, KPIs, TabNav, OverviewTab, ExposureTab, TradesTab, ReturnsTab, RunsTab, SymbolsTab } from './components'
 import { loadIndex, loadRun } from './lib/data'
 import { TABS, type Run, type RunIndexEntry, type TabKey } from './types/run'
 
@@ -109,6 +109,10 @@ function App() {
           <div className="err">No runs yet. Run export_run.py first.</div>
         ) : tab === 'overview' ? (
           <OverviewTab run={run} />
+        ) : tab === 'returns' ? (
+          <ReturnsTab run={run} />
+        ) : tab === 'symbols' ? (
+          <SymbolsTab run={run} />
         ) : tab === 'exposure' ? (
           <ExposureTab run={run} />
         ) : tab === 'trades' ? (

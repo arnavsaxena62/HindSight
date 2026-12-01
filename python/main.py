@@ -14,7 +14,7 @@ from export_run import export_run
 # SETTINGS
 # ============================================================
 
-SYMBOLS = ["AAPL", "MSFT", "GOOG", "AMZN", "META", "NVDA", "JPM", "XOM"]
+SYMBOLS = ["AAPL", "MSFT", "AMZN","GOOG", "META", "NVDA", "JPM", "XOM"]
 
 BENCHMARK = "SPY"
 

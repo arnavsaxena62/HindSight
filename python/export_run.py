@@ -66,6 +66,35 @@ def _positions_series(trades, index):
     return pd.Series(n, index=index)
 
 
+def _period_returns(s, freq):
+    """
+    Return per calendar period from a value series.
+    freq: "M" for months, "Y" for years.
+    Each period is last value / previous period last value - 1.
+    The first period starts from the first bar, so it can be partial.
+    """
+    idx = pd.DatetimeIndex(s.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    s = pd.Series(s.values, index=idx)
+    last = s.groupby(s.index.to_period(freq)).last()
+    prev = last.shift(1)
+    prev.iloc[0] = s.iloc[0]
+    return last / prev - 1
+
+
+def _periodic_block(eq, bench_eq, freq, label_fmt):
+    strat = _period_returns(eq, freq)
+    bench = _period_returns(bench_eq, freq)
+    excess = strat - bench
+    return {
+        "period": [p.strftime(label_fmt) for p in strat.index],
+        "strategy": _clean(strat),
+        "bench": _clean(bench),
+        "excess": _clean(excess),
+    }
+
+
 def export_run(pf, name, strategy, benchmark_close, benchmark_name="SPY",
                rf=0.0381, out_dir="runs", params=None, notes=None):
     out = Path(out_dir)
@@ -135,6 +164,10 @@ def export_run(pf, name, strategy, benchmark_close, benchmark_name="SPY",
         "long_share": float((trades["dir"].str.lower() == "long").mean()) if len(trades) else 1.0,
     }
 
+    # ---- monthly and yearly returns (strategy, benchmark, excess) ----
+    monthly = _periodic_block(eq, bench_eq, "M", "%Y-%m")
+    yearly = _periodic_block(eq, bench_eq, "Y", "%Y")
+
     symbols = sorted(trades["symbol"].unique().tolist())
     run_id = time.strftime("%Y%m%d-%H%M%S")
     run = {
@@ -151,6 +184,8 @@ def export_run(pf, name, strategy, benchmark_close, benchmark_name="SPY",
         "metrics": {k: (None if v is None else (round(v, 6) if isinstance(v, float) else v))
                     for k, v in metrics.items()},
         "exposure": {k: round(v, 6) if isinstance(v, float) else v for k, v in exposure.items()},
+        "monthly": monthly,
+        "yearly": yearly,
         "series": {
             "t": _secs(eq.index),
             "equity": _clean(eq, 2),
@@ -187,24 +222,6 @@ def export_run(pf, name, strategy, benchmark_close, benchmark_name="SPY",
     print(f"wrote {out / (run_id + '.json')}")
     return run_id
 
-
-def build_bundle(out_dir="runs", viewer="viewer.html", out_file=None):
-    """Inline index + every run json into one html file that works from file://"""
-    out = Path(out_dir)
-    viewer_path = Path(viewer)
-    if not viewer_path.exists():
-        viewer_path = Path(__file__).parent / "viewer.html"
-    index = json.loads((out / "index.json").read_text())
-    runs = {}
-    for e in index:
-        p = out / f"{e['id']}.json"
-        if p.exists():
-            runs[e["id"]] = json.loads(p.read_text())
-    blob = json.dumps({"index": [e for e in index if e["id"] in runs], "runs": runs}).replace("</", "<\\/")
-    html = viewer_path.read_text().replace("<!--BUNDLE-->", f"<script>window.BUNDLE={blob};</script>")
-    target = Path(out_file) if out_file else out.parent / "report.html"
-    target.write_text(html)
-    print(f"wrote {target} ({target.stat().st_size / 1e6:.1f} MB, {len(runs)} runs)")
 
 
 if __name__ == "__main__":

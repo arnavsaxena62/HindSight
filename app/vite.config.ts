@@ -2,10 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
+import type { Connect } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const appDir = path.dirname(fileURLToPath(import.meta.url))
 const runsDir = path.resolve(appDir, '../python/runs')
+const pricesDir = path.resolve(appDir, '../python/data_cache/adj')
 
 interface IndexEntry {
   id: string
@@ -65,24 +67,43 @@ function liveIndex(): IndexEntry[] {
   })
 }
 
-function pythonRuns(): Plugin {
+const dataMiddleware: Connect.NextHandleFunction = (req, res, next) => {
+  const url = req.url ?? ''
+  const name = path.basename(url.split('?')[0])
+
+  if (url.startsWith('/runs/')) {
+    if (!/^[\w.-]+\.json$/.test(name)) return next()
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    if (name === 'index.json') {
+      res.end(JSON.stringify(liveIndex()))
+      return
+    }
+    const file = path.resolve(runsDir, name)
+    if (!file.startsWith(runsDir + path.sep) || !fs.existsSync(file)) return next()
+    fs.createReadStream(file).pipe(res)
+    return
+  }
+
+  if (url.startsWith('/prices/')) {
+    if (!/^[\w.-]+\.csv$/.test(name)) return next()
+    const file = path.resolve(pricesDir, name)
+    if (!file.startsWith(pricesDir + path.sep) || !fs.existsSync(file)) return next()
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    fs.createReadStream(file).pipe(res)
+    return
+  }
+
+  next()
+}
+
+function pythonData(): Plugin {
   return {
-    name: 'python-runs',
+    name: 'python-data',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const url = req.url ?? ''
-        if (!url.startsWith('/runs/')) return next()
-        const name = path.basename(url.split('?')[0])
-        if (!/^[\w.-]+\.json$/.test(name)) return next()
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        if (name === 'index.json') {
-          res.end(JSON.stringify(liveIndex()))
-          return
-        }
-        const file = path.join(runsDir, name)
-        if (!fs.existsSync(file)) return next()
-        fs.createReadStream(file).pipe(res)
-      })
+      server.middlewares.use(dataMiddleware)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(dataMiddleware)
     },
     closeBundle() {
       if (!fs.existsSync(runsDir)) return
@@ -97,7 +118,7 @@ function pythonRuns(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), pythonRuns()],
+  plugins: [react(), pythonData()],
   base: './',
   server: {
     host: '0.0.0.0',
