@@ -4,12 +4,55 @@ import inspect
 
 import pandas as pd
 import vectorbt as vbt
+import questionary
+from rich.console import Console
+from rich.panel import Panel
 
 from strategies.base import BaseStrategy
 from datacache import get_prices, get_ohlcv
 from export_run import export_run
 
 
+
+console = Console()
+
+GREEN = "#22c55e"
+GREEN_DARK = "#15803d"
+GREEN_LIGHT = "#86efac"
+LIME = "#a3e635"
+TEXT = "#f8fafc"
+MUTED = "#94a3b8"
+
+PROMPT_MARK = "›"
+
+PROMPT_STYLE = questionary.Style([
+    ("qmark", f"fg:{LIME} bold"),
+    ("question", f"fg:{TEXT} bold"),
+    ("answer", f"fg:{GREEN_LIGHT} bold"),
+    ("pointer", f"fg:{LIME} bold"),
+    ("highlighted", f"fg:{LIME} bold"),
+    ("selected", f"fg:{GREEN_LIGHT} bold"),
+    ("instruction", f"fg:{MUTED}"),
+    ("text", f"fg:{TEXT}"),
+    ("disabled", f"fg:{MUTED} italic"),
+])
+
+
+def section(title: str):
+    console.print(
+        f"\n[bold {TEXT} on {GREEN_DARK}] {title.upper()} [/]"
+    )
+
+
+def banner():
+    console.print(
+        Panel.fit(
+            f"[bold {GREEN_LIGHT}]VECTORBT BACKTEST ENGINE[/]\n"
+            f"[{MUTED}]Strategy discovery · data loading · portfolio analysis[/]",
+            border_style=GREEN,
+            padding=(1, 4),
+        )
+    )
 # ============================================================
 # SETTINGS
 # ============================================================
@@ -58,72 +101,118 @@ def discover_strategies():
 # STRATEGY SELECTION
 # ============================================================
 
+# def section(title: str):
+#     console.rule(f"[bold cyan]{title.upper()}[/bold cyan]", style="bright_blue")
+    
 
-def select_strategy(strategies):
 
+
+def prompt_parameter(param: str, default):
+    """Prompt for one strategy parameter and preserve its original type."""
+
+    # bool must be checked before int because bool subclasses int.
+    if isinstance(default, bool):
+        value = questionary.select(
+            f"{param}:",
+            choices=[
+                questionary.Choice("Enabled", value=True),
+                questionary.Choice("Disabled", value=False),
+            ],
+            default="Enabled" if default else "Disabled",
+            qmark=PROMPT_MARK,
+            style=PROMPT_STYLE,
+        ).ask()
+
+        if value is None:
+            print("Backtest cancelled.")
+            raise SystemExit(0)
+
+        return value
+
+    def validate(value: str):
+        if not value.strip():
+            return True
+
+        try:
+            if isinstance(default, int):
+                int(value)
+            elif isinstance(default, float):
+                float(value)
+
+            return True
+        except ValueError:
+            expected = "an integer" if isinstance(default, int) else "a number"
+            return f"Enter {expected}."
+
+    raw = questionary.text(
+        f"{param}:",
+        default=str(default),
+        validate=validate,
+        qmark=PROMPT_MARK,
+        style=PROMPT_STYLE,
+    ).ask()
+
+    if raw is None:
+        print("Backtest cancelled.")
+        raise SystemExit(0)
+
+    raw = raw.strip()
+
+    if isinstance(default, int):
+        return int(raw)
+
+    if isinstance(default, float):
+        return float(raw)
+
+    return raw
+def select_strategy(strategies: list[BaseStrategy]) -> BaseStrategy:
     if not strategies:
         raise RuntimeError("No strategies found!")
 
-    print("\n========== AVAILABLE STRATEGIES ==========\n")
+    section("AVAILABLE STRATEGIES")
 
-    for i, strat in enumerate(strategies, start=1):
-        print(f"{i}. {strat.name}")
+    selected = questionary.select(
+        "Select a strategy",
+        choices=[
+            questionary.Choice(title=strategy.name, value=strategy)
+            for strategy in strategies
+        ],
+        qmark=PROMPT_MARK,
+        style=PROMPT_STYLE,
+        use_shortcuts=True,
+        use_indicator=True,
+    ).ask()
 
-    while True:
-        try:
-            choice = int(input("\nSelect strategy: "))
+    if selected is None:
+        print("Backtest cancelled.")
+        raise SystemExit(0)
 
-            if 1 <= choice <= len(strategies):
-                break
-
-            print("Invalid selection.")
-
-        except ValueError:
-            print("Please enter a number.")
-
-    selected = strategies[choice - 1]
-
-    print(f"\nSelected: {selected.name}")
-    print("\n========== PARAMETERS ==========\n")
+    print(f"Selected: {selected.name}")
+    section("PARAMETERS")
 
     for param, default in selected.params.items():
-        while True:
-            raw = input(f"{param} [{default}]: ").strip()
+        selected.params[param] = prompt_parameter(param, default)
 
-            if not raw:
-                break
-
-            try:
-                if isinstance(default, bool):
-                    if raw.lower() not in ("true", "false"):
-                        raise ValueError("Enter true or false")
-
-                    selected.params[param] = raw.lower() == "true"
-
-                elif isinstance(default, int):
-                    selected.params[param] = int(raw)
-
-                elif isinstance(default, float):
-                    selected.params[param] = float(raw)
-
-                elif isinstance(default, str):
-                    selected.params[param] = raw
-
-                break
-
-            except ValueError as e:
-                print(f"Invalid value: {e}")
-
-    print("\n========== CONFIGURATION ==========\n")
-
+    section("CONFIGURATION")
     print(f"Strategy: {selected.name}")
 
     for key, value in selected.params.items():
-        print(f"{key}: {value}")
+        print(f"  {key:<20} {value}")
+
+    print()
+
+    confirmed = questionary.confirm(
+        "Run this backtest",
+        default=True,
+        qmark=PROMPT_MARK,
+        style=PROMPT_STYLE,
+    ).ask()
+
+    if not confirmed:
+        print("Backtest cancelled.")
+        raise SystemExit(0)
 
     return selected
-
-
 # ============================================================
 # DATA RETRIEVAL
 # ============================================================
@@ -131,7 +220,7 @@ def select_strategy(strategies):
 
 def load_data():
 
-    print("\nLoading stock data...")
+    print("Loading stock data...")
 
     # Load OHLC data for all symbols
     ohlcv = get_ohlcv(SYMBOLS, START, END)
@@ -149,7 +238,7 @@ def load_data():
 
 def run_backtest(selected, ohlcv, bench):
 
-    print("\nGenerating trading signals...")
+    print("Generating trading signals...")
 
     entries, exits = selected.strategy(ohlcv)
 
@@ -168,7 +257,7 @@ def run_backtest(selected, ohlcv, bench):
         cash_sharing=True,
     )
 
-    print("\n========== PERFORMANCE ==========\n")
+    section("PERFORMANCE")
 
     print(
         pf.stats(
@@ -192,7 +281,7 @@ def run_backtest(selected, ohlcv, bench):
         rf=RF,
     )
 
-    print("\nBacktest completed successfully!")
+    print("Backtest completed successfully!")
 
     return pf
 
@@ -204,13 +293,11 @@ def run_backtest(selected, ohlcv, bench):
 
 def main():
 
-    print("\n========================================")
-    print("         VECTORBT BACKTEST ENGINE")
-    print("========================================")
+    banner()
 
     strategies = discover_strategies()
 
-    print(f"\nDiscovered {len(strategies)} strategies.")
+    print(f"Discovered {len(strategies)} strategies.")
 
     selected = select_strategy(strategies)
 
